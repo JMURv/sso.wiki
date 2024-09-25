@@ -1,0 +1,4223 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>controller: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/JMURv/sso/internal/controller/auth_ctrl.go (90.3%)</option>
+				
+				<option value="file1">github.com/JMURv/sso/internal/controller/ctrl.go (100.0%)</option>
+				
+				<option value="file2">github.com/JMURv/sso/internal/controller/perm_ctrl.go (100.0%)</option>
+				
+				<option value="file3">github.com/JMURv/sso/internal/controller/usr_ctrl.go (99.3%)</option>
+				
+				<option value="file4">github.com/JMURv/sso/internal/handler/grpc/auth_hdl.go (99.0%)</option>
+				
+				<option value="file5">github.com/JMURv/sso/internal/handler/grpc/grpc.go (61.8%)</option>
+				
+				<option value="file6">github.com/JMURv/sso/internal/handler/grpc/perm_hdl.go (100.0%)</option>
+				
+				<option value="file7">github.com/JMURv/sso/internal/handler/grpc/usr_hdl.go (100.0%)</option>
+				
+				<option value="file8">github.com/JMURv/sso/internal/handler/http/auth_hdl.go (93.4%)</option>
+				
+				<option value="file9">github.com/JMURv/sso/internal/handler/http/http.go (43.6%)</option>
+				
+				<option value="file10">github.com/JMURv/sso/internal/handler/http/perm_hdl.go (82.4%)</option>
+				
+				<option value="file11">github.com/JMURv/sso/internal/handler/http/usr_hdl.go (80.7%)</option>
+				
+				<option value="file12">github.com/JMURv/sso/internal/repository/db/db.go (0.0%)</option>
+				
+				<option value="file13">github.com/JMURv/sso/internal/repository/db/db_utils.go (0.0%)</option>
+				
+				<option value="file14">github.com/JMURv/sso/internal/repository/db/perm_db.go (98.5%)</option>
+				
+				<option value="file15">github.com/JMURv/sso/internal/repository/db/usr_db.go (80.8%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package ctrl
+
+import (
+        "context"
+        "encoding/json"
+        "errors"
+        "fmt"
+        "github.com/JMURv/sso/internal/auth"
+        "github.com/JMURv/sso/internal/cache"
+        "github.com/JMURv/sso/internal/dto"
+        repo "github.com/JMURv/sso/internal/repository"
+        "github.com/JMURv/sso/pkg/consts"
+        "github.com/JMURv/sso/pkg/model"
+        "github.com/google/uuid"
+        "github.com/opentracing/opentracing-go"
+        "go.uber.org/zap"
+        "golang.org/x/crypto/bcrypt"
+        "math/rand"
+        "strconv"
+        "time"
+)
+
+const codeCacheKey = "code:%v"
+const recoveryCacheKey = "recovery:%v"
+
+func (c *Controller) Authenticate(ctx context.Context, req *dto.EmailAndPasswordRequest) (*dto.EmailAndPasswordResponse, error) <span class="cov0" title="0">{
+        const op = "sso.Authenticate.ctrl"
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        u, err := c.repo.GetUserByEmail(ctx, req.Email)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov0" title="0">{
+                zap.L().Debug(
+                        "failed to find user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return nil, ErrNotFound
+        }</span> else<span class="cov0" title="0"> if err != nil </span><span class="cov0" title="0">{
+                zap.L().Debug(
+                        "failed to get user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">accessToken, err := c.auth.NewToken(u, auth.AccessTokenDuration)
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Debug(
+                        "failed to generate access token",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return nil, ErrWhileGeneratingToken
+        }</span>
+
+        <span class="cov0" title="0">return &amp;dto.EmailAndPasswordResponse{
+                Token: accessToken,
+        }, nil</span>
+}
+
+func (c *Controller) ParseClaims(ctx context.Context, token string) (map[string]any, error) <span class="cov8" title="1">{
+        const op = "sso.ParseClaims.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        claims, err := c.auth.VerifyToken(token)
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug("invalid token", zap.Error(err))
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">if _, ok := claims["uid"].(string); !ok </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to parse uid", zap.String("op", op))
+                return nil, ErrParseUUID
+        }</span>
+
+        <span class="cov8" title="1">return claims, nil</span>
+}
+
+func (c *Controller) GetUserByToken(ctx context.Context, token string) (*model.User, error) <span class="cov8" title="1">{
+        const op = "sso.GetUserByToken.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        claims, err := c.ParseClaims(ctx, token)
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug("invalid token", zap.Error(err))
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(claims["uid"].(string))
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to parse uuid", zap.String("op", op))
+                return nil, ErrParseUUID
+        }</span>
+
+        <span class="cov8" title="1">cached := &amp;model.User{}
+        cacheKey := fmt.Sprintf(userCacheKey, uid)
+        if err := c.cache.GetToStruct(ctx, cacheKey, cached); err == nil </span><span class="cov8" title="1">{
+                return cached, nil
+        }</span>
+
+        <span class="cov8" title="1">res, err := c.repo.GetUserByID(ctx, uid)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                return nil, ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to get user",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("id", uid.String()),
+                )
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">if bytes, err := json.Marshal(res); err == nil </span><span class="cov8" title="1">{
+                if err = c.cache.Set(ctx, consts.DefaultCacheTime, cacheKey, bytes); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Debug(
+                                "failed to set to cache",
+                                zap.Error(err), zap.String("op", op),
+                                zap.String("id", uid.String()),
+                        )
+                }</span>
+        }
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (c *Controller) SendSupportEmail(ctx context.Context, uid uuid.UUID, theme, text string) error <span class="cov8" title="1">{
+        const op = "sso.SendSupportEmail.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        u, err := c.repo.GetUserByID(ctx, uid)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "Error find user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "Error getting user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err = c.smtp.SendSupportEmail(ctx, u, theme, text); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "Error sending email",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (c *Controller) CheckForgotPasswordEmail(ctx context.Context, password string, uid uuid.UUID, code int) error <span class="cov8" title="1">{
+        const op = "sso.CheckForgotPasswordEmail.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        storedCode, err := c.cache.GetCode(ctx, fmt.Sprintf(recoveryCacheKey, uid))
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "Error getting from cache",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if storedCode != code </span><span class="cov8" title="1">{
+                return ErrCodeIsNotValid
+        }</span>
+
+        <span class="cov8" title="1">u, err := c.repo.GetUserByID(ctx, uid)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "Error find user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "Error getting user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">newPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+        if err != nil </span><span class="cov0" title="0">{
+                return repo.ErrGeneratingPassword
+        }</span>
+
+        <span class="cov8" title="1">u.Password = string(newPassword)
+        if err = c.repo.UpdateUser(ctx, uid, u); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "Error updating user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err = c.cache.Delete(ctx, fmt.Sprintf(userCacheKey, uid)); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "Error deleting from cache",
+                        zap.Error(err), zap.String("op", op),
+                )
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (c *Controller) SendForgotPasswordEmail(ctx context.Context, email string) error <span class="cov8" title="1">{
+        const op = "sso.SendForgotPasswordEmail.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        u, err := c.repo.GetUserByEmail(ctx, email)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to find user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return ErrInvalidCredentials
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to get user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">rand.New(rand.NewSource(time.Now().UnixNano()))
+        code := rand.Intn(9999-1000+1) + 1000
+
+        if err = c.cache.Set(ctx, time.Minute*15, fmt.Sprintf(recoveryCacheKey, u.ID.String()), code); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to set to cache",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err = c.smtp.SendForgotPasswordEmail(ctx, strconv.Itoa(code), u.ID.String(), email); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to send email",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (c *Controller) SendLoginCode(ctx context.Context, email, password string) error <span class="cov8" title="1">{
+        const op = "sso.SendLoginCode.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        u, err := c.repo.GetUserByEmail(ctx, email)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to find user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return ErrInvalidCredentials
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to get user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err = bcrypt.CompareHashAndPassword([]byte(u.Password), []byte(password)); err != nil </span><span class="cov8" title="1">{
+                return ErrInvalidCredentials
+        }</span>
+
+        <span class="cov8" title="1">rand.New(rand.NewSource(time.Now().UnixNano()))
+        code := rand.Intn(9999-1000+1) + 1000
+
+        if err = c.cache.Set(ctx, time.Minute*15, fmt.Sprintf(codeCacheKey, email), code); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to set to cache",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err = c.smtp.SendLoginEmail(ctx, code, email); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to send an email",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (c *Controller) CheckLoginCode(ctx context.Context, email string, code int) (string, string, error) <span class="cov8" title="1">{
+        const op = "sso.CheckLoginCode.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        storedCode, err := c.cache.GetCode(ctx, fmt.Sprintf(codeCacheKey, email))
+        if err != nil &amp;&amp; errors.Is(err, cache.ErrNotFoundInCache) </span><span class="cov8" title="1">{
+                return "", "", ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to get from cache",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return "", "", err
+        }</span>
+
+        <span class="cov8" title="1">if storedCode != code </span><span class="cov8" title="1">{
+                return "", "", ErrCodeIsNotValid
+        }</span>
+
+        <span class="cov8" title="1">u, err := c.repo.GetUserByEmail(ctx, email)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to find user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return "", "", ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to get user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return "", "", err
+        }</span>
+
+        <span class="cov8" title="1">accessToken, err := c.auth.NewToken(u, auth.AccessTokenDuration)
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to generate access token",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return "", "", ErrWhileGeneratingToken
+        }</span>
+
+        <span class="cov8" title="1">refreshToken, err := c.auth.NewToken(u, auth.RefreshTokenDuration)
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to generate refresh token",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return "", "", ErrWhileGeneratingToken
+        }</span>
+        <span class="cov8" title="1">return accessToken, refreshToken, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package ctrl
+
+import (
+        "context"
+        md "github.com/JMURv/sso/pkg/model"
+        "io"
+        "time"
+)
+
+type AppRepo interface {
+        userRepo
+        permRepo
+}
+
+type AuthService interface {
+        NewToken(u *md.User, d time.Duration) (string, error)
+        VerifyToken(tokenStr string) (map[string]any, error)
+}
+
+type CacheService interface {
+        io.Closer
+        GetCode(ctx context.Context, key string) (int, error)
+        GetToStruct(ctx context.Context, key string, dest any) error
+
+        Set(ctx context.Context, t time.Duration, key string, val any) error
+        Delete(ctx context.Context, key string) error
+        InvalidateKeysByPattern(ctx context.Context, pattern string)
+}
+
+type EmailService interface {
+        SendLoginEmail(ctx context.Context, code int, toEmail string) error
+        SendForgotPasswordEmail(ctx context.Context, token, uid64, toEmail string) error
+        SendSupportEmail(ctx context.Context, u *md.User, theme, text string) error
+        SendUserCredentials(_ context.Context, email, pass string) error
+        SendOptFile(_ context.Context, email string, filename string, bytes []byte) error
+}
+
+type Controller struct {
+        repo  AppRepo
+        auth  AuthService
+        cache CacheService
+        smtp  EmailService
+}
+
+func New(auth AuthService, repo AppRepo, cache CacheService, smtp EmailService) *Controller <span class="cov8" title="1">{
+        return &amp;Controller{
+                auth:  auth,
+                repo:  repo,
+                cache: cache,
+                smtp:  smtp,
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package ctrl
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        repo "github.com/JMURv/sso/internal/repository"
+        "github.com/JMURv/sso/pkg/consts"
+        "github.com/JMURv/sso/pkg/model"
+        "github.com/goccy/go-json"
+        "github.com/opentracing/opentracing-go"
+        "go.uber.org/zap"
+)
+
+const permKey = "perm:%v"
+const permListKey = "perms-list:%v:%v"
+const permPattern = "perms-*"
+
+type permRepo interface {
+        ListPermissions(ctx context.Context, page, size int) (*model.PaginatedPermission, error)
+        GetPermission(ctx context.Context, id uint64) (*model.Permission, error)
+        CreatePerm(ctx context.Context, req *model.Permission) (uint64, error)
+        UpdatePerm(ctx context.Context, id uint64, req *model.Permission) error
+        DeletePerm(ctx context.Context, id uint64) error
+}
+
+func (c *Controller) ListPermissions(ctx context.Context, page, size int) (*model.PaginatedPermission, error) <span class="cov8" title="1">{
+        const op = "sso.ListPermissions.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        cached := &amp;model.PaginatedPermission{}
+        key := fmt.Sprintf(permListKey, page, size)
+        if err := c.cache.GetToStruct(ctx, key, &amp;cached); err == nil </span><span class="cov8" title="1">{
+                return cached, nil
+        }</span>
+
+        <span class="cov8" title="1">res, err := c.repo.ListPermissions(ctx, page, size)
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to list permissions",
+                        zap.Error(err), zap.String("op", op),
+                        zap.Int("page", page), zap.Int("size", size),
+                )
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">if bytes, err := json.Marshal(res); err == nil </span><span class="cov8" title="1">{
+                if err = c.cache.Set(ctx, consts.DefaultCacheTime, key, bytes); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Debug(
+                                "failed to set to cache",
+                                zap.Error(err), zap.String("op", op),
+                                zap.Int("page", page), zap.Int("size", size),
+                        )
+                }</span>
+        }
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (c *Controller) GetPermission(ctx context.Context, id uint64) (*model.Permission, error) <span class="cov8" title="1">{
+        const op = "sso.GetPermission.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        cached := &amp;model.Permission{}
+        cacheKey := fmt.Sprintf(permKey, id)
+        if err := c.cache.GetToStruct(ctx, cacheKey, cached); err == nil </span><span class="cov8" title="1">{
+                return cached, nil
+        }</span>
+
+        <span class="cov8" title="1">res, err := c.repo.GetPermission(ctx, id)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to find permission",
+                        zap.Error(err), zap.String("op", op),
+                        zap.Uint64("id", id),
+                )
+                return nil, ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to get permission",
+                        zap.Error(err), zap.String("op", op),
+                        zap.Uint64("id", id),
+                )
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">if bytes, err := json.Marshal(res); err == nil </span><span class="cov8" title="1">{
+                if err = c.cache.Set(ctx, consts.DefaultCacheTime, cacheKey, bytes); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Debug(
+                                "failed to set to cache",
+                                zap.Error(err), zap.String("op", op),
+                                zap.Uint64("id", id),
+                        )
+                }</span>
+        }
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (c *Controller) CreatePerm(ctx context.Context, req *model.Permission) (uint64, error) <span class="cov8" title="1">{
+        const op = "sso.CreatePerm.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        res, err := c.repo.CreatePerm(ctx, req)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrAlreadyExists) </span><span class="cov8" title="1">{
+                return 0, ErrAlreadyExists
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to create permission",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return 0, err
+        }</span>
+
+        <span class="cov8" title="1">go c.cache.InvalidateKeysByPattern(ctx, permPattern)
+        return res, nil</span>
+}
+
+func (c *Controller) UpdatePerm(ctx context.Context, id uint64, req *model.Permission) error <span class="cov8" title="1">{
+        const op = "sso.UpdatePerm.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        err := c.repo.UpdatePerm(ctx, id, req)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to find permission",
+                        zap.Error(err), zap.String("op", op),
+                        zap.Uint64("id", id),
+                )
+                return ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to update permission",
+                        zap.Error(err), zap.String("op", op),
+                        zap.Uint64("id", id),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err := c.cache.Delete(ctx, fmt.Sprintf(permKey, id)); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to delete from cache",
+                        zap.Error(err), zap.String("op", op),
+                        zap.Uint64("id", id),
+                )
+        }</span>
+
+        <span class="cov8" title="1">go c.cache.InvalidateKeysByPattern(ctx, permPattern)
+        return nil</span>
+}
+
+func (c *Controller) DeletePerm(ctx context.Context, id uint64) error <span class="cov8" title="1">{
+        const op = "sso.DeletePerm.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        if err := c.repo.DeletePerm(ctx, id); err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to delete permission",
+                        zap.Error(err), zap.String("op", op),
+                        zap.Uint64("id", id),
+                )
+                return ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to delete permission",
+                        zap.Error(err), zap.String("op", op),
+                        zap.Uint64("id", id),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err := c.cache.Delete(ctx, fmt.Sprintf(permKey, id)); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to delete from cache",
+                        zap.Error(err), zap.String("op", op),
+                        zap.Uint64("id", id),
+                )
+        }</span>
+
+        <span class="cov8" title="1">go c.cache.InvalidateKeysByPattern(ctx, permPattern)
+        return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package ctrl
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "github.com/JMURv/sso/internal/auth"
+        repo "github.com/JMURv/sso/internal/repository"
+        "github.com/JMURv/sso/pkg/consts"
+        "github.com/JMURv/sso/pkg/model"
+        "github.com/goccy/go-json"
+        "github.com/google/uuid"
+        "github.com/opentracing/opentracing-go"
+        "go.uber.org/zap"
+)
+
+type userRepo interface {
+        SearchUser(ctx context.Context, query string, page int, size int) (*model.PaginatedUser, error)
+        ListUsers(ctx context.Context, page, size int) (*model.PaginatedUser, error)
+        GetUserByID(ctx context.Context, userID uuid.UUID) (*model.User, error)
+        GetUserByEmail(ctx context.Context, email string) (*model.User, error)
+
+        CreateUser(ctx context.Context, req *model.User) (uuid.UUID, error)
+        UpdateUser(ctx context.Context, id uuid.UUID, req *model.User) error
+        DeleteUser(ctx context.Context, userID uuid.UUID) error
+}
+
+const userCacheKey = "user:%v"
+const usersSearchCacheKey = "users-search:%v:%v:%v"
+const usersListKey = "users-list:%v:%v"
+const userPattern = "users-*"
+
+func (c *Controller) IsUserExist(ctx context.Context, email string) (isExist bool, err error) <span class="cov8" title="1">{
+        const op = "sso.IsUserExist.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        _, err = c.repo.GetUserByEmail(ctx, email)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                return false, nil
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to get user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return true, err
+        }</span>
+
+        <span class="cov8" title="1">return true, nil</span>
+}
+
+func (c *Controller) SearchUser(ctx context.Context, query string, page, size int) (*model.PaginatedUser, error) <span class="cov8" title="1">{
+        const op = "users.UserSearch.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        cached := &amp;model.PaginatedUser{}
+        cacheKey := fmt.Sprintf(usersSearchCacheKey, query, page, size)
+        if err := c.cache.GetToStruct(ctx, cacheKey, &amp;cached); err == nil </span><span class="cov8" title="1">{
+                return cached, nil
+        }</span>
+
+        <span class="cov8" title="1">res, err := c.repo.SearchUser(ctx, query, page, size)
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to search users",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("query", query),
+                )
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">if bytes, err := json.Marshal(res); err == nil </span><span class="cov8" title="1">{
+                if err = c.cache.Set(ctx, consts.DefaultCacheTime, cacheKey, bytes); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Debug(
+                                "failed to set to cache",
+                                zap.Error(err), zap.String("op", op),
+                                zap.String("query", query),
+                        )
+                }</span>
+        }
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (c *Controller) ListUsers(ctx context.Context, page, size int) (*model.PaginatedUser, error) <span class="cov8" title="1">{
+        const op = "users.GetUsersList.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        cached := &amp;model.PaginatedUser{}
+        cacheKey := fmt.Sprintf(usersListKey, page, size)
+        if err := c.cache.GetToStruct(ctx, cacheKey, &amp;cached); err == nil </span><span class="cov8" title="1">{
+                return cached, nil
+        }</span>
+
+        <span class="cov8" title="1">res, err := c.repo.ListUsers(ctx, page, size)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to list users",
+                        zap.Error(err), zap.String("op", op),
+                        zap.Int("page", page), zap.Int("size", size),
+                )
+                return nil, ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to list users",
+                        zap.Error(err), zap.String("op", op),
+                        zap.Int("page", page), zap.Int("size", size),
+                )
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">if bytes, err := json.Marshal(res); err == nil </span><span class="cov8" title="1">{
+                if err = c.cache.Set(ctx, consts.DefaultCacheTime, cacheKey, bytes); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Debug(
+                                "failed to set to cache",
+                                zap.Error(err), zap.String("op", op),
+                                zap.Int("page", page), zap.Int("size", size),
+                        )
+                }</span>
+        }
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (c *Controller) GetUserByID(ctx context.Context, userID uuid.UUID) (*model.User, error) <span class="cov8" title="1">{
+        const op = "users.GetUserByID.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        cached := &amp;model.User{}
+        cacheKey := fmt.Sprintf(userCacheKey, userID)
+        if err := c.cache.GetToStruct(ctx, cacheKey, cached); err == nil </span><span class="cov8" title="1">{
+                return cached, nil
+        }</span>
+
+        <span class="cov8" title="1">res, err := c.repo.GetUserByID(ctx, userID)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to find user",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("id", userID.String()),
+                )
+                return nil, ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to get user",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("id", userID.String()),
+                )
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">if bytes, err := json.Marshal(res); err == nil </span><span class="cov8" title="1">{
+                if err = c.cache.Set(ctx, consts.DefaultCacheTime, cacheKey, bytes); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Debug(
+                                "failed to set to cache",
+                                zap.Error(err), zap.String("op", op),
+                                zap.String("id", userID.String()),
+                        )
+                }</span>
+        }
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (c *Controller) GetUserByEmail(ctx context.Context, email string) (*model.User, error) <span class="cov8" title="1">{
+        const op = "users.GetUserByEmail.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        cached := &amp;model.User{}
+        cacheKey := fmt.Sprintf(userCacheKey, email)
+        if err := c.cache.GetToStruct(ctx, cacheKey, cached); err == nil </span><span class="cov8" title="1">{
+                return cached, nil
+        }</span>
+
+        <span class="cov8" title="1">res, err := c.repo.GetUserByEmail(ctx, email)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to find user",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("email", email),
+                )
+                return nil, ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to get user",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("email", email),
+                )
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">if bytes, err := json.Marshal(res); err == nil </span><span class="cov8" title="1">{
+                if err = c.cache.Set(ctx, consts.DefaultCacheTime, cacheKey, bytes); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Debug(
+                                "failed to set to cache",
+                                zap.Error(err), zap.String("op", op),
+                                zap.String("email", email),
+                        )
+                }</span>
+        }
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (c *Controller) CreateUser(ctx context.Context, u *model.User, fileName string, bytes []byte) (uuid.UUID, string, string, error) <span class="cov8" title="1">{
+        const op = "users.CreateUser.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        id, err := c.repo.CreateUser(ctx, u)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrAlreadyExists) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "user already exists",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return uuid.Nil, "", "", ErrAlreadyExists
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to create user",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return uuid.Nil, "", "", err
+        }</span>
+
+        <span class="cov8" title="1">if bytes, err := json.Marshal(u); err == nil </span><span class="cov8" title="1">{
+                if err = c.cache.Set(ctx, consts.DefaultCacheTime, fmt.Sprintf(userCacheKey, id), bytes); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Debug(
+                                "failed to set to cache",
+                                zap.Error(err), zap.String("op", op),
+                        )
+                }</span>
+        }
+
+        <span class="cov8" title="1">if fileName != "" &amp;&amp; bytes != nil </span><span class="cov8" title="1">{
+                if err = c.smtp.SendOptFile(ctx, u.Email, fileName, bytes); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Debug(
+                                "failed to send email",
+                                zap.Error(err),
+                                zap.String("op", op),
+                        )
+                }</span>
+        }
+
+        <span class="cov8" title="1">accessToken, err := c.auth.NewToken(u, auth.AccessTokenDuration)
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to create access token",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return id, "", "", ErrWhileGeneratingToken
+        }</span>
+
+        <span class="cov8" title="1">refreshToken, err := c.auth.NewToken(u, auth.RefreshTokenDuration)
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to create refresh token",
+                        zap.Error(err), zap.String("op", op),
+                )
+                return id, "", "", ErrWhileGeneratingToken
+        }</span>
+
+        <span class="cov8" title="1">if err = c.smtp.SendUserCredentials(ctx, u.Email, u.Password); err != nil </span><span class="cov0" title="0">{
+                return id, accessToken, refreshToken, err
+        }</span>
+
+        <span class="cov8" title="1">go c.cache.InvalidateKeysByPattern(ctx, userPattern)
+        return id, accessToken, refreshToken, nil</span>
+}
+
+func (c *Controller) UpdateUser(ctx context.Context, id uuid.UUID, req *model.User) error <span class="cov8" title="1">{
+        const op = "users.UpdateUser.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        err := c.repo.UpdateUser(ctx, id, req)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to find user",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("id", id.String()),
+                )
+                return ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to update user",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("id", id.String()),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err := c.cache.Delete(ctx, fmt.Sprintf(userCacheKey, id)); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to delete from cache",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("id", id.String()),
+                )
+        }</span>
+
+        <span class="cov8" title="1">go c.cache.InvalidateKeysByPattern(ctx, userPattern)
+        return nil</span>
+}
+
+func (c *Controller) DeleteUser(ctx context.Context, userID uuid.UUID) error <span class="cov8" title="1">{
+        const op = "users.DeleteUser.ctrl"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer span.Finish()
+
+        if err := c.repo.DeleteUser(ctx, userID); err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to find user",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("id", userID.String()),
+                )
+                return ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to delete user",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("id", userID.String()),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err := c.cache.Delete(ctx, fmt.Sprintf(userCacheKey, userID)); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to delete from cache",
+                        zap.Error(err), zap.String("op", op),
+                        zap.String("id", userID.String()),
+                )
+        }</span>
+
+        <span class="cov8" title="1">go c.cache.InvalidateKeysByPattern(ctx, userPattern)
+        return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package grpc
+
+import (
+        "context"
+        "errors"
+        pb "github.com/JMURv/sso/api/pb"
+        ctrl "github.com/JMURv/sso/internal/controller"
+        "github.com/JMURv/sso/internal/dto"
+        metrics "github.com/JMURv/sso/internal/metrics/prometheus"
+        "github.com/JMURv/sso/internal/validation"
+        utils "github.com/JMURv/sso/pkg/utils/grpc"
+        "github.com/google/uuid"
+        "github.com/opentracing/opentracing-go"
+        "go.uber.org/zap"
+        "google.golang.org/grpc/codes"
+        "google.golang.org/grpc/status"
+        "strconv"
+        "time"
+)
+
+func (h *Handler) Authenticate(ctx context.Context, req *pb.SSO_EmailAndPasswordRequest) (*pb.SSO_EmailAndPasswordResponse, error) <span class="cov8" title="1">{
+        const op = "sso.Authenticate.hdl"
+        s, c := time.Now(), codes.OK
+        span, ctx := opentracing.StartSpanFromContext(ctx, op)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">if req == nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">r := &amp;dto.EmailAndPasswordRequest{
+                Email:    req.Email,
+                Password: req.Password,
+        }
+
+        err := validation.LoginAndPasswordRequest(r)
+        if err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                return nil, status.Errorf(c, err.Error())
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.Authenticate(ctx, r)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_EmailAndPasswordResponse{
+                Token: res.Token,
+        }, nil</span>
+}
+
+func (h *Handler) GetUserByToken(ctx context.Context, req *pb.SSO_StringMsg) (*pb.SSO_User, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.GetUserByToken.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">token := req.String_
+        if req == nil || token == "" </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">u, err := h.ctrl.GetUserByToken(ctx, token)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return utils.ModelToProto(u), nil</span>
+}
+
+func (h *Handler) ParseClaims(ctx context.Context, req *pb.SSO_StringMsg) (*pb.SSO_ParseClaimsRes, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.ValidateToken.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">token := req.GetString_()
+        if req == nil || token == "" </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.ParseClaims(ctx, token)
+        if err != nil </span><span class="cov0" title="0">{
+                c = codes.Internal
+                zap.L().Debug("failed to parse claims", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_ParseClaimsRes{
+                Token: res["uid"].(string),
+                Email: res["email"].(string),
+                Exp:   res["exp"].(string),
+        }, nil</span>
+}
+
+func (h *Handler) SendLoginCode(ctx context.Context, req *pb.SSO_SendLoginCodeReq) (*pb.SSO_Empty, error) <span class="cov8" title="1">{
+        const op = "sso.SendLoginCode.hdl"
+        s, c := time.Now(), codes.OK
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">if req == nil || req.Email == "" || req.Password == "" </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">if err := validation.ValidateEmail(req.Email); err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">err := h.ctrl.SendLoginCode(ctx, req.Email, req.Password)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrInvalidCredentials) </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to send login code", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                span.SetTag("error", true)
+                c = codes.Internal
+                zap.L().Error("failed to send login code", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+        <span class="cov8" title="1">return &amp;pb.SSO_Empty{}, nil</span>
+}
+
+func (h *Handler) CheckLoginCode(ctx context.Context, req *pb.SSO_CheckLoginCodeReq) (*pb.SSO_CheckLoginCodeRes, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.checkLoginCode.handler"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">email, code := req.Email, req.Code
+        if email == "" || code == 0 </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">if err := validation.ValidateEmail(email); err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to validate email", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span>
+
+        <span class="cov8" title="1">access, refresh, err := h.ctrl.CheckLoginCode(ctx, email, int(code))
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                zap.L().Debug("user not found", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                zap.L().Debug("failed to check login code", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_CheckLoginCodeRes{
+                Access:  access,
+                Refresh: refresh,
+        }, nil</span>
+}
+
+func (h *Handler) CheckEmail(ctx context.Context, req *pb.SSO_EmailMsg) (*pb.SSO_CheckEmailRes, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.CheckEmail.handler"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">if req == nil || req.Email == "" </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">isExist, err := h.ctrl.IsUserExist(ctx, req.Email)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                zap.L().Debug("user not found", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                zap.L().Debug("failed to check email", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_CheckEmailRes{
+                IsExist: isExist,
+        }, nil</span>
+}
+
+func (h *Handler) Logout(ctx context.Context, _ *pb.SSO_Empty) (*pb.SSO_Empty, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.Logout.handler"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">uidStr, ok := ctx.Value("uid").(string)
+        if !ok </span><span class="cov8" title="1">{
+                c = codes.Unauthenticated
+                zap.L().Debug("failed to get uid from context", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrUnauthorized.Error())
+        }</span>
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(uidStr)
+        if uid == uuid.Nil || err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to parse uid", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrParseUUID.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_Empty{}, nil</span>
+}
+
+func (h *Handler) SendForgotPasswordEmail(ctx context.Context, req *pb.SSO_EmailMsg) (*pb.SSO_Empty, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.SendForgotPasswordEmail.handler"
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">if req == nil || req.Email == "" </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">err := h.ctrl.SendForgotPasswordEmail(ctx, req.Email)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrInvalidCredentials) </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("invalid credentials", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                zap.L().Debug("failed to send forgot password email", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_Empty{}, nil</span>
+}
+
+func (h *Handler) CheckForgotPasswordEmail(ctx context.Context, req *pb.SSO_CheckForgotPasswordEmailReq) (*pb.SSO_Empty, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.CheckForgotPasswordEmail.handler"
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">pass, uid, token := req.Password, req.Uidb64, req.Token
+        if pass == "" || uid == "" || token == "" </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">uidb64, err := uuid.Parse(req.Uidb64)
+        if err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                return nil, status.Errorf(c, ctrl.ErrParseUUID.Error())
+        }</span>
+
+        <span class="cov8" title="1">intToken, err := strconv.Atoi(req.Token)
+        if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.CheckForgotPasswordEmail(ctx, pass, uidb64, intToken)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrCodeIsNotValid) </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("invalid code", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                zap.L().Debug("failed to find user", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrNotFound.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                zap.L().Debug("failed to check forgot password email", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_Empty{}, nil</span>
+}
+
+func (h *Handler) SendSupportEmail(ctx context.Context, req *pb.SSO_SendSupportEmailReq) (*pb.SSO_Empty, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.SendSupportEmail.handler"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">uidStr, ok := ctx.Value("uid").(string)
+        if !ok </span><span class="cov8" title="1">{
+                c = codes.Unauthenticated
+                zap.L().Debug("failed to get uid from context", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrUnauthorized.Error())
+        }</span>
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(uidStr)
+        if uid == uuid.Nil || err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to parse uid", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrParseUUID.Error())
+        }</span>
+
+        <span class="cov8" title="1">if req == nil || req.Theme == "" || req.Text == "" </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.SendSupportEmail(ctx, uid, req.Theme, req.Text)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                zap.L().Debug("failed to find user", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                zap.L().Debug("failed to send email", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, "failed to send email")
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_Empty{}, nil</span>
+}
+
+func (h *Handler) Me(ctx context.Context, _ *pb.SSO_Empty) (*pb.SSO_User, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.Me.handler"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">uidStr, ok := ctx.Value("uid").(string)
+        if !ok </span><span class="cov8" title="1">{
+                c = codes.Unauthenticated
+                zap.L().Debug("failed to get uid from context", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrUnauthorized.Error())
+        }</span>
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(uidStr)
+        if uid == uuid.Nil || err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to parse uid", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrParseUUID.Error())
+        }</span>
+
+        <span class="cov8" title="1">u, err := h.ctrl.GetUserByID(ctx, uid)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                zap.L().Debug("user not found", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                zap.L().Debug("failed to get user", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return utils.ModelToProto(u), nil</span>
+}
+
+func (h *Handler) UpdateMe(ctx context.Context, req *pb.SSO_User) (*pb.SSO_User, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.UpdateMe.handler"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">uidStr, ok := ctx.Value("uid").(string)
+        if !ok </span><span class="cov8" title="1">{
+                c = codes.Unauthenticated
+                zap.L().Debug("failed to get uid from context", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrUnauthorized.Error())
+        }</span>
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(uidStr)
+        if uid == uuid.Nil || err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to parse uid", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrParseUUID.Error())
+        }</span>
+
+        <span class="cov8" title="1">if req == nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">user := utils.ProtoToModel(req)
+        if err = validation.UserValidation(user); err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to validate obj", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.UpdateUser(ctx, uid, user)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                zap.L().Debug("user not found", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                zap.L().Debug("failed to update user", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_User{}, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package grpc
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        pb "github.com/JMURv/sso/api/pb"
+        ctrl "github.com/JMURv/sso/internal/controller"
+        "github.com/JMURv/sso/internal/dto"
+        metrics "github.com/JMURv/sso/internal/metrics/prometheus"
+        md "github.com/JMURv/sso/pkg/model"
+        "github.com/google/uuid"
+        pm "github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus"
+        "go.uber.org/zap"
+        "google.golang.org/grpc"
+        "google.golang.org/grpc/health"
+        "google.golang.org/grpc/health/grpc_health_v1"
+        "google.golang.org/grpc/metadata"
+        "google.golang.org/grpc/reflection"
+        "log"
+        "net"
+)
+
+type Ctrl interface {
+        Authenticate(ctx context.Context, req *dto.EmailAndPasswordRequest) (*dto.EmailAndPasswordResponse, error)
+        ParseClaims(ctx context.Context, token string) (map[string]any, error)
+        GetUserByToken(ctx context.Context, token string) (*md.User, error)
+        SendSupportEmail(ctx context.Context, uid uuid.UUID, theme, text string) error
+        CheckForgotPasswordEmail(ctx context.Context, password string, uid uuid.UUID, code int) error
+        SendForgotPasswordEmail(ctx context.Context, email string) error
+        SendLoginCode(ctx context.Context, email, password string) error
+        CheckLoginCode(ctx context.Context, email string, code int) (string, string, error)
+
+        IsUserExist(ctx context.Context, email string) (isExist bool, err error)
+        SearchUser(ctx context.Context, query string, page, size int) (*md.PaginatedUser, error)
+        ListUsers(ctx context.Context, page, size int) (*md.PaginatedUser, error)
+        GetUserByID(ctx context.Context, userID uuid.UUID) (*md.User, error)
+        GetUserByEmail(ctx context.Context, email string) (*md.User, error)
+        CreateUser(ctx context.Context, u *md.User, fileName string, bytes []byte) (uuid.UUID, string, string, error)
+        UpdateUser(ctx context.Context, id uuid.UUID, req *md.User) error
+        DeleteUser(ctx context.Context, userID uuid.UUID) error
+
+        ListPermissions(ctx context.Context, page, size int) (*md.PaginatedPermission, error)
+        GetPermission(ctx context.Context, id uint64) (*md.Permission, error)
+        CreatePerm(ctx context.Context, req *md.Permission) (uint64, error)
+        UpdatePerm(ctx context.Context, id uint64, req *md.Permission) error
+        DeletePerm(ctx context.Context, id uint64) error
+}
+
+type Handler struct {
+        pb.SSOServer
+        pb.UsersServer
+        pb.PermissionSvcServer
+        srv  *grpc.Server
+        hsrv *health.Server
+        ctrl Ctrl
+}
+
+func New(auth ctrl.AuthService, ctrl Ctrl) *Handler <span class="cov8" title="1">{
+        srv := grpc.NewServer(
+                grpc.ChainUnaryInterceptor(
+                        AuthUnaryInterceptor(auth),
+                        metrics.SrvMetrics.UnaryServerInterceptor(pm.WithExemplarFromContext(metrics.Exemplar)),
+                ),
+                grpc.ChainStreamInterceptor(
+                        metrics.SrvMetrics.StreamServerInterceptor(pm.WithExemplarFromContext(metrics.Exemplar)),
+                ),
+        )
+
+        hsrv := health.NewServer()
+        hsrv.SetServingStatus("sso", grpc_health_v1.HealthCheckResponse_SERVING)
+
+        reflection.Register(srv)
+        return &amp;Handler{
+                ctrl: ctrl,
+                srv:  srv,
+                hsrv: hsrv,
+        }
+}</span>
+
+func (h *Handler) Start(port int) <span class="cov8" title="1">{
+        pb.RegisterSSOServer(h.srv, h)
+        pb.RegisterUsersServer(h.srv, h)
+        pb.RegisterPermissionSvcServer(h.srv, h)
+        grpc_health_v1.RegisterHealthServer(h.srv, h.hsrv)
+
+        lis, err := net.Listen("tcp", fmt.Sprintf(":%v", port))
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatalf("failed to listen: %v", err)
+        }</span>
+
+        <span class="cov8" title="1">if err := h.srv.Serve(lis); err != nil &amp;&amp; !errors.Is(err, grpc.ErrServerStopped) </span><span class="cov0" title="0">{
+                log.Fatal(err)
+        }</span>
+}
+
+func (h *Handler) Close() error <span class="cov8" title="1">{
+        h.srv.GracefulStop()
+        return nil
+}</span>
+
+func AuthUnaryInterceptor(auth ctrl.AuthService) grpc.UnaryServerInterceptor <span class="cov8" title="1">{
+        return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) </span><span class="cov8" title="1">{
+                md, ok := metadata.FromIncomingContext(ctx)
+                if !ok </span><span class="cov0" title="0">{
+                        zap.L().Debug("missing metadata")
+                        return handler(ctx, req)
+                }</span>
+
+                <span class="cov8" title="1">authHeaders := md["authorization"]
+                if len(authHeaders) == 0 </span><span class="cov8" title="1">{
+                        zap.L().Debug("missing authorization token")
+                        return handler(ctx, req)
+                }</span>
+
+                <span class="cov0" title="0">tokenStr := authHeaders[0]
+                if len(tokenStr) &gt; 7 &amp;&amp; tokenStr[:7] == "Bearer " </span><span class="cov0" title="0">{
+                        tokenStr = tokenStr[7:]
+                }</span>
+
+                <span class="cov0" title="0">claims, err := auth.VerifyToken(tokenStr)
+                if err != nil </span><span class="cov0" title="0">{
+                        zap.L().Debug("invalid token", zap.Error(err))
+                        return handler(ctx, req)
+                }</span>
+
+                <span class="cov0" title="0">ctx = context.WithValue(ctx, "uid", claims["uid"])
+                return handler(ctx, req)</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package grpc
+
+import (
+        "context"
+        "errors"
+        pb "github.com/JMURv/sso/api/pb"
+        ctrl "github.com/JMURv/sso/internal/controller"
+        metrics "github.com/JMURv/sso/internal/metrics/prometheus"
+        "github.com/JMURv/sso/internal/validation"
+        md "github.com/JMURv/sso/pkg/model"
+        utils "github.com/JMURv/sso/pkg/utils/grpc"
+        "github.com/opentracing/opentracing-go"
+        "go.uber.org/zap"
+        "google.golang.org/grpc/codes"
+        "google.golang.org/grpc/status"
+        "time"
+)
+
+func (h *Handler) ListPermissions(ctx context.Context, req *pb.SSO_ListReq) (*pb.SSO_PermissionList, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.ListPermissions.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">page, size := req.Page, req.Size
+        if page == 0 || size == 0 </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.ListPermissions(ctx, int(page), int(size))
+        if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_PermissionList{
+                Data:        utils.ListPermissionsToProto(res.Data),
+                Count:       res.Count,
+                TotalPages:  int64(res.TotalPages),
+                CurrentPage: int64(res.CurrentPage),
+                HasNextPage: res.HasNextPage,
+        }, nil</span>
+}
+
+func (h *Handler) GetPermission(ctx context.Context, req *pb.SSO_Uint64Msg) (*pb.SSO_Permission, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.GetPermission.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">if req == nil || req.Uint64 == 0 </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug(
+                        "failed to parse uid",
+                        zap.String("op", op),
+                        zap.Uint64("uid", req.Uint64),
+                )
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.GetPermission(ctx, req.Uint64)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return utils.PermissionToProto(res), nil</span>
+}
+
+func (h *Handler) CreatePermission(ctx context.Context, req *pb.SSO_Permission) (*pb.SSO_Uint64Msg, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.CreatePermission.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">mdPerm := &amp;md.Permission{
+                ID:   req.Id,
+                Name: req.Name,
+        }
+
+        if err := validation.PermValidation(mdPerm); err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to validate obj", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span>
+
+        <span class="cov8" title="1">uid, err := h.ctrl.CreatePerm(ctx, mdPerm)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrAlreadyExists) </span><span class="cov8" title="1">{
+                c = codes.AlreadyExists
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_Uint64Msg{
+                Uint64: uid,
+        }, nil</span>
+}
+
+func (h *Handler) UpdatePermission(ctx context.Context, req *pb.SSO_Permission) (*pb.SSO_Empty, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.UpdatePermission.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">if _, ok := ctx.Value("uid").(string); !ok </span><span class="cov8" title="1">{
+                c = codes.Unauthenticated
+                zap.L().Debug("failed to get uid from context", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrUnauthorized.Error())
+        }</span>
+
+        <span class="cov8" title="1">if req == nil || req.Id == 0 </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">mdPerm := utils.PermissionFromProto(req)
+        if err := validation.PermValidation(mdPerm); err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to validate obj", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span>
+
+        <span class="cov8" title="1">if err := h.ctrl.UpdatePerm(ctx, req.Id, mdPerm); err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_Empty{}, nil</span>
+}
+
+func (h *Handler) DeletePermission(ctx context.Context, req *pb.SSO_Uint64Msg) (*pb.SSO_Empty, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.DeletePermission.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">if _, ok := ctx.Value("uid").(string); !ok </span><span class="cov8" title="1">{
+                c = codes.Unauthenticated
+                zap.L().Debug("failed to get uid from context", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrUnauthorized.Error())
+        }</span>
+
+        <span class="cov8" title="1">if req == nil || req.Uint64 == 0 </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">if err := h.ctrl.DeletePerm(ctx, req.Uint64); err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_Empty{}, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package grpc
+
+import (
+        "context"
+        "errors"
+        pb "github.com/JMURv/sso/api/pb"
+        ctrl "github.com/JMURv/sso/internal/controller"
+        metrics "github.com/JMURv/sso/internal/metrics/prometheus"
+        "github.com/JMURv/sso/internal/validation"
+        md "github.com/JMURv/sso/pkg/model"
+        utils "github.com/JMURv/sso/pkg/utils/grpc"
+        "github.com/google/uuid"
+        "github.com/opentracing/opentracing-go"
+        "go.uber.org/zap"
+        "google.golang.org/grpc/codes"
+        "google.golang.org/grpc/status"
+        "time"
+)
+
+func (h *Handler) SearchUser(ctx context.Context, req *pb.SSO_SearchReq) (*pb.SSO_PaginatedUsersRes, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.SearchUser.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">q, page, size := req.Query, req.Page, req.Size
+        if q == "" || page == 0 || size == 0 </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">u, err := h.ctrl.SearchUser(ctx, q, int(page), int(size))
+        if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_PaginatedUsersRes{
+                Data:        utils.ListModelToProto(u.Data),
+                Count:       u.Count,
+                TotalPages:  int64(u.TotalPages),
+                CurrentPage: int64(u.CurrentPage),
+                HasNextPage: u.HasNextPage,
+        }, nil</span>
+}
+
+func (h *Handler) ListUsers(ctx context.Context, req *pb.SSO_ListReq) (*pb.SSO_PaginatedUsersRes, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.ListUsers.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">page, size := req.Page, req.Size
+        if page == 0 || size == 0 </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to decode request", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">u, err := h.ctrl.ListUsers(ctx, int(page), int(size))
+        if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_PaginatedUsersRes{
+                Data:        utils.ListModelToProto(u.Data),
+                Count:       u.Count,
+                TotalPages:  int64(u.TotalPages),
+                CurrentPage: int64(u.CurrentPage),
+                HasNextPage: u.HasNextPage,
+        }, nil</span>
+}
+
+func (h *Handler) CreateUser(ctx context.Context, req *pb.SSO_CreateUserReq) (*pb.SSO_CreateUserRes, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.CreateUser.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">protoUser := &amp;md.User{
+                Name:     req.Name,
+                Email:    req.Email,
+                Password: req.Password,
+        }
+
+        if err := validation.NewUserValidation(protoUser); err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to validate user", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span>
+
+        <span class="cov8" title="1">uid, access, refresh, err := h.ctrl.CreateUser(ctx, protoUser, req.File.Filename, req.File.File)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrAlreadyExists) </span><span class="cov8" title="1">{
+                c = codes.AlreadyExists
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_CreateUserRes{
+                Uid:     uid.String(),
+                Access:  access,
+                Refresh: refresh,
+        }, nil</span>
+}
+
+func (h *Handler) GetUser(ctx context.Context, req *pb.SSO_UuidMsg) (*pb.SSO_User, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.GetUser.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(req.Uuid)
+        if uid == uuid.Nil || err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to parse uid", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrParseUUID.Error())
+        }</span>
+
+        <span class="cov8" title="1">u, err := h.ctrl.GetUserByID(ctx, uid)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return utils.ModelToProto(u), nil</span>
+}
+
+func (h *Handler) UpdateUser(ctx context.Context, req *pb.SSO_UserWithUid) (*pb.SSO_UuidMsg, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.UpdateUser.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">_, ok := ctx.Value("uid").(string)
+        if !ok </span><span class="cov8" title="1">{
+                c = codes.Unauthenticated
+                zap.L().Debug("failed to get uid from context", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrUnauthorized.Error())
+        }</span>
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(req.Uid)
+        if uid == uuid.Nil || err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to parse uid", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrParseUUID.Error())
+        }</span>
+
+        <span class="cov8" title="1">protoUser := utils.ProtoToModel(req.User)
+        if err = validation.UserValidation(protoUser); err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to validate obj", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, err.Error())
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.UpdateUser(ctx, uid, protoUser)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                c = codes.NotFound
+                return nil, status.Errorf(c, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_UuidMsg{Uuid: uid.String()}, nil</span>
+}
+
+func (h *Handler) DeleteUser(ctx context.Context, req *pb.SSO_UuidMsg) (*pb.SSO_Empty, error) <span class="cov8" title="1">{
+        s, c := time.Now(), codes.OK
+        const op = "sso.DeleteUser.hdl"
+
+        span := opentracing.GlobalTracer().StartSpan(op)
+        ctx = opentracing.ContextWithSpan(ctx, span)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), int(c), op)
+        }</span>()
+
+        <span class="cov8" title="1">_, ok := ctx.Value("uid").(string)
+        if !ok </span><span class="cov8" title="1">{
+                c = codes.Unauthenticated
+                zap.L().Debug("failed to get uid from context", zap.String("op", op))
+                return nil, status.Errorf(c, ctrl.ErrUnauthorized.Error())
+        }</span>
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(req.Uuid)
+        if uid == uuid.Nil || err != nil </span><span class="cov8" title="1">{
+                c = codes.InvalidArgument
+                zap.L().Debug("failed to parse uid", zap.String("op", op), zap.Error(err))
+                return nil, status.Errorf(c, ctrl.ErrParseUUID.Error())
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.DeleteUser(ctx, uid)
+        if err != nil </span><span class="cov8" title="1">{
+                c = codes.Internal
+                return nil, status.Errorf(c, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.SSO_Empty{}, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package http
+
+import (
+        "errors"
+        "github.com/JMURv/sso/internal/auth"
+        controller "github.com/JMURv/sso/internal/controller"
+        "github.com/JMURv/sso/internal/dto"
+        "github.com/JMURv/sso/internal/handler"
+        metrics "github.com/JMURv/sso/internal/metrics/prometheus"
+        "github.com/JMURv/sso/internal/validation"
+        "github.com/JMURv/sso/pkg/model"
+        utils "github.com/JMURv/sso/pkg/utils/http"
+        "github.com/goccy/go-json"
+        "github.com/google/uuid"
+        "github.com/opentracing/opentracing-go"
+        "go.uber.org/zap"
+        "net/http"
+        "time"
+)
+
+func RegisterAuthRoutes(mux *http.ServeMux, h *Handler) <span class="cov0" title="0">{
+        mux.HandleFunc("/api/sso/parse", h.parseClaims)
+        mux.HandleFunc("/api/sso/user", h.getUserByToken)
+
+        mux.HandleFunc(
+                "/api/sso/recovery", func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                        switch r.Method </span>{
+                        case http.MethodPost:<span class="cov0" title="0">
+                                h.sendForgotPasswordEmail(w, r)</span>
+                        case http.MethodPut:<span class="cov0" title="0">
+                                h.checkForgotPasswordEmail(w, r)</span>
+                        default:<span class="cov0" title="0">
+                                utils.ErrResponse(w, http.StatusMethodNotAllowed, handler.ErrMethodNotAllowed)</span>
+                        }
+                },
+        )
+
+        <span class="cov0" title="0">mux.HandleFunc(
+                "/api/sso/me", func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                        switch r.Method </span>{
+                        case http.MethodGet:<span class="cov0" title="0">
+                                middlewareFunc(h.me, h.authMiddleware)</span>
+                        case http.MethodPut:<span class="cov0" title="0">
+                                middlewareFunc(h.updateMe, h.authMiddleware)</span>
+                        default:<span class="cov0" title="0">
+                                utils.ErrResponse(w, http.StatusMethodNotAllowed, handler.ErrMethodNotAllowed)</span>
+                        }
+                },
+        )
+
+        <span class="cov0" title="0">mux.HandleFunc("/api/sso/auth", h.authenticate)
+        mux.HandleFunc("/api/sso/send-login-code", h.sendLoginCode)
+        mux.HandleFunc("/api/sso/check-login-code", h.checkLoginCode)
+        mux.HandleFunc("/api/sso/check-email", h.checkEmail)
+        mux.HandleFunc("/api/sso/logout", middlewareFunc(h.logout, h.authMiddleware))
+        mux.HandleFunc("/api/sso/support", middlewareFunc(h.sendSupportEmail, h.authMiddleware))</span>
+}
+
+func (h *Handler) authenticate(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        const op = "sso.authenticate.hdl"
+        s, c := time.Now(), http.StatusOK
+        span, ctx := opentracing.StartSpanFromContext(r.Context(), op)
+        defer func() </span><span class="cov8" title="1">{
+                span.Finish()
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">if r.Method != http.MethodPost </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">req := &amp;dto.EmailAndPasswordRequest{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if err := validation.LoginAndPasswordRequest(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.Authenticate(ctx, req)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, res)</span>
+}
+
+type TokenReq struct {
+        Token string `json:"token"`
+}
+
+func (h *Handler) parseClaims(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.parseClaims.hdl"
+
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodPost </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">req := &amp;TokenReq{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if req.Token == "" </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.ParseClaims(r.Context(), req.Token)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov0" title="0">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov0" title="0">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, res)</span>
+
+}
+
+func (h *Handler) getUserByToken(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.getUserByToken.hdl"
+
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodPost </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">req := &amp;TokenReq{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if req.Token == "" </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.GetUserByToken(r.Context(), req.Token)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, res)</span>
+}
+
+type sendSupportEmailRequest struct {
+        Theme string `json:"theme"`
+        Text  string `json:"text"`
+}
+
+func (h *Handler) sendSupportEmail(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.sendSupportEmail.handler"
+
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodPost </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(r.Context().Value("uid").(string))
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to parse uid",
+                        zap.String("op", op), zap.Error(err),
+                )
+                c = http.StatusUnauthorized
+                utils.ErrResponse(w, c, controller.ErrParseUUID)
+                return
+        }</span>
+
+        <span class="cov8" title="1">req := &amp;sendSupportEmailRequest{}
+        if err = json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to decode request",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.SendSupportEmail(r.Context(), uid, req.Theme, req.Text)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, "OK")</span>
+}
+
+type checkForgotPasswordEmailRequest struct {
+        Password string    `json:"password"`
+        Uidb64   uuid.UUID `json:"uidb64"`
+        Token    int       `json:"token"`
+}
+
+func (h *Handler) checkForgotPasswordEmail(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.checkForgotPasswordEmail.handler"
+
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodPut </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">req := &amp;checkForgotPasswordEmailRequest{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to decode request",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err := h.ctrl.CheckForgotPasswordEmail(r.Context(), req.Password, req.Uidb64, req.Token)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, "OK")</span>
+}
+
+func (h *Handler) sendForgotPasswordEmail(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.sendForgotPasswordEmail.handler"
+
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodPost </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">req := &amp;model.User{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to decode request",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err := h.ctrl.SendForgotPasswordEmail(r.Context(), req.Email)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, "OK")</span>
+}
+
+func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.updateMe.handler"
+
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodPut </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">str, ok := r.Context().Value("uid").(string)
+        if !ok </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to get uid from context",
+                        zap.String("op", op),
+                )
+                c = http.StatusUnauthorized
+                utils.ErrResponse(w, c, controller.ErrUnauthorized)
+                return
+        }</span>
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(str)
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "failed to parse uid",
+                        zap.String("op", op), zap.Error(err),
+                )
+                c = http.StatusUnauthorized
+                utils.ErrResponse(w, c, controller.ErrParseUUID)
+                return
+        }</span>
+
+        <span class="cov8" title="1">req := &amp;model.User{}
+        if err = json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to decode request",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if err = validation.UserValidation(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug("failed to validate obj", zap.String("op", op), zap.Error(err))
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.UpdateUser(r.Context(), uid, req)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, "OK")</span>
+}
+
+func (h *Handler) checkEmail(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.checkEmail.handler"
+
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodPost </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">u := &amp;model.User{}
+        if err := json.NewDecoder(r.Body).Decode(u); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to decode request",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if u.Email == "" </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                utils.ErrResponse(w, c, handler.ErrMissingEmail)
+                return
+        }</span>
+
+        <span class="cov8" title="1">isExist, err := h.ctrl.IsUserExist(r.Context(), u.Email)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessPaginatedResponse(
+                w, c, struct {
+                        IsExist bool `json:"is_exist"`
+                }{
+                        IsExist: isExist,
+                },
+        )</span>
+}
+
+type loginCodeRequest struct {
+        Email    string `json:"email"`
+        Password string `json:"password"`
+}
+
+func (h *Handler) sendLoginCode(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.sendLoginCode.handler"
+
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodPost </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">data := &amp;loginCodeRequest{}
+        err := json.NewDecoder(r.Body).Decode(data)
+        if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to decode request",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">email, pass := data.Email, data.Password
+        if err := validation.ValidateEmail(email); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if email == "" || pass == "" </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                utils.ErrResponse(w, c, handler.ErrEmailAndPasswordRequired)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.SendLoginCode(r.Context(), email, pass)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrInvalidCredentials) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, "Login code sent successfully")</span>
+}
+
+type checkLoginCodeRequest struct {
+        Email string `json:"email"`
+        Code  int    `json:"code"`
+}
+
+func (h *Handler) checkLoginCode(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.checkLoginCode.handler"
+
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodPost </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">data := &amp;checkLoginCodeRequest{}
+        if err := json.NewDecoder(r.Body).Decode(data); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to decode request",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">email, code := data.Email, data.Code
+        if email == "" || code == 0 </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                utils.ErrResponse(w, c, handler.ErrEmailAndCodeRequired)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if err := validation.ValidateEmail(email); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">access, refresh, err := h.ctrl.CheckLoginCode(r.Context(), email, code)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">http.SetCookie(
+                w, &amp;http.Cookie{
+                        Name:     "access",
+                        Value:    access,
+                        Expires:  time.Now().Add(auth.AccessTokenDuration),
+                        HttpOnly: true,
+                        Secure:   true,
+                        Path:     "/",
+                        SameSite: http.SameSiteStrictMode,
+                },
+        )
+
+        http.SetCookie(
+                w, &amp;http.Cookie{
+                        Name:     "refresh",
+                        Value:    refresh,
+                        Expires:  time.Now().Add(auth.RefreshTokenDuration),
+                        HttpOnly: true,
+                        Secure:   true,
+                        Path:     "/",
+                        SameSite: http.SameSiteStrictMode,
+                },
+        )
+
+        utils.SuccessResponse(w, c, "OK")</span>
+}
+
+func (h *Handler) me(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.me.handler"
+
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov8" title="1">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodGet </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">str, ok := r.Context().Value("uid").(string)
+        if !ok </span><span class="cov8" title="1">{
+                c = http.StatusUnauthorized
+                utils.ErrResponse(w, c, controller.ErrParseUUID)
+                return
+        }</span>
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(str)
+        if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusUnauthorized
+                utils.ErrResponse(w, c, controller.ErrParseUUID)
+                return
+        }</span>
+
+        <span class="cov8" title="1">u, err := h.ctrl.GetUserByID(r.Context(), uid)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, u)</span>
+}
+
+func (h *Handler) logout(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.logout.handler"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodPost </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">http.SetCookie(
+                w, &amp;http.Cookie{
+                        Name:     "access",
+                        Value:    "",
+                        MaxAge:   -1,
+                        HttpOnly: true,
+                        Secure:   true,
+                        Path:     "/",
+                        SameSite: http.SameSiteStrictMode,
+                },
+        )
+
+        http.SetCookie(
+                w, &amp;http.Cookie{
+                        Name:     "refresh",
+                        Value:    "",
+                        MaxAge:   -1,
+                        HttpOnly: true,
+                        Secure:   true,
+                        Path:     "/",
+                        SameSite: http.SameSiteStrictMode,
+                },
+        )
+
+        utils.SuccessResponse(w, c, "OK")</span>
+}
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">package http
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        controller "github.com/JMURv/sso/internal/controller"
+        "github.com/JMURv/sso/internal/handler/grpc"
+        utils "github.com/JMURv/sso/pkg/utils/http"
+        "github.com/opentracing/opentracing-go"
+        "go.uber.org/zap"
+        "net/http"
+        "strings"
+        "time"
+)
+
+type Handler struct {
+        srv  *http.Server
+        ctrl grpc.Ctrl
+        auth controller.AuthService
+}
+
+func New(auth controller.AuthService, ctrl grpc.Ctrl) *Handler <span class="cov8" title="1">{
+        return &amp;Handler{
+                auth: auth,
+                ctrl: ctrl,
+        }
+}</span>
+
+func (h *Handler) Start(port int) <span class="cov0" title="0">{
+        mux := http.NewServeMux()
+
+        RegisterAuthRoutes(mux, h)
+        RegisterUserRoutes(mux, h)
+        RegisterPermRoutes(mux, h)
+        mux.HandleFunc(
+                "/health", func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                        utils.SuccessResponse(w, http.StatusOK, "OK")
+                }</span>,
+        )
+
+        <span class="cov0" title="0">h.srv = &amp;http.Server{
+                Handler:      mux,
+                Addr:         fmt.Sprintf(":%v", port),
+                WriteTimeout: 15 * time.Second,
+                ReadTimeout:  15 * time.Second,
+                IdleTimeout:  60 * time.Second,
+        }
+
+        err := h.srv.ListenAndServe()
+        if err != nil &amp;&amp; err != http.ErrServerClosed </span><span class="cov0" title="0">{
+                zap.L().Debug("Server error", zap.Error(err))
+        }</span>
+}
+
+func (h *Handler) Close() error <span class="cov0" title="0">{
+        if err := h.srv.Shutdown(context.Background()); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+
+func middlewareFunc(h http.HandlerFunc, middleware ...func(http.Handler) http.Handler) http.HandlerFunc <span class="cov8" title="1">{
+        return func(w http.ResponseWriter, r *http.Request) </span><span class="cov8" title="1">{
+                var handler http.Handler = h
+                for _, m := range middleware </span><span class="cov8" title="1">{
+                        handler = m(handler)
+                }</span>
+                <span class="cov8" title="1">handler.ServeHTTP(w, r)</span>
+        }
+}
+
+func (h *Handler) authMiddleware(next http.Handler) http.Handler <span class="cov8" title="1">{
+        return http.HandlerFunc(
+                func(w http.ResponseWriter, r *http.Request) </span><span class="cov8" title="1">{
+                        authHeader := r.Header.Get("Authorization")
+                        if authHeader == "" </span><span class="cov8" title="1">{
+                                utils.ErrResponse(w, http.StatusUnauthorized, errors.New("authorization header is missing"))
+                                return
+                        }</span>
+
+                        <span class="cov8" title="1">tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+                        if tokenStr == authHeader </span><span class="cov0" title="0">{
+                                utils.ErrResponse(w, http.StatusUnauthorized, errors.New("invalid token format"))
+                                return
+                        }</span>
+
+                        <span class="cov8" title="1">claims, err := h.auth.VerifyToken(tokenStr)
+                        if err != nil </span><span class="cov0" title="0">{
+                                utils.ErrResponse(w, http.StatusUnauthorized, err)
+                                return
+                        }</span>
+
+                        <span class="cov8" title="1">ctx := context.WithValue(r.Context(), "uid", claims["uid"])
+                        next.ServeHTTP(w, r.WithContext(ctx))</span>
+                },
+        )
+}
+
+func (h *Handler) tracingMiddleware(next http.Handler) http.Handler <span class="cov0" title="0">{
+        return http.HandlerFunc(
+                func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                        span := opentracing.GlobalTracer().StartSpan(
+                                fmt.Sprintf("%s %s", r.Method, r.URL),
+                        )
+                        defer span.Finish()
+
+                        zap.L().Info("Request", zap.String("method", r.Method), zap.String("uri", r.RequestURI))
+                        next.ServeHTTP(w, r)
+                }</span>,
+        )
+}
+</pre>
+		
+		<pre class="file" id="file10" style="display: none">package http
+
+import (
+        "errors"
+        controller "github.com/JMURv/sso/internal/controller"
+        "github.com/JMURv/sso/internal/handler"
+        metrics "github.com/JMURv/sso/internal/metrics/prometheus"
+        "github.com/JMURv/sso/internal/validation"
+        "github.com/JMURv/sso/pkg/consts"
+        "github.com/JMURv/sso/pkg/model"
+        utils "github.com/JMURv/sso/pkg/utils/http"
+        "github.com/goccy/go-json"
+        "go.uber.org/zap"
+        "net/http"
+        "strconv"
+        "strings"
+        "time"
+)
+
+func RegisterPermRoutes(mux *http.ServeMux, h *Handler) <span class="cov0" title="0">{
+        mux.HandleFunc(
+                "/api/perm", func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                        switch r.Method </span>{
+                        case http.MethodGet:<span class="cov0" title="0">
+                                h.listPerms(w, r)</span>
+                        case http.MethodPost:<span class="cov0" title="0">
+                                h.createPerm(w, r)</span>
+                        default:<span class="cov0" title="0">
+                                utils.ErrResponse(w, http.StatusMethodNotAllowed, handler.ErrMethodNotAllowed)</span>
+                        }
+                },
+        )
+
+        <span class="cov0" title="0">mux.HandleFunc(
+                "/api/perm/", func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                        switch r.Method </span>{
+                        case http.MethodGet:<span class="cov0" title="0">
+                                h.getPerm(w, r)</span>
+                        case http.MethodPut:<span class="cov0" title="0">
+                                middlewareFunc(h.updatePerm, h.authMiddleware)</span>
+                        case http.MethodDelete:<span class="cov0" title="0">
+                                middlewareFunc(h.deletePerm, h.authMiddleware)</span>
+                        default:<span class="cov0" title="0">
+                                utils.ErrResponse(w, http.StatusMethodNotAllowed, handler.ErrMethodNotAllowed)</span>
+                        }
+                },
+        )
+}
+
+func (h *Handler) listPerms(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.listPerms.hdl"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">page, err := strconv.Atoi(r.URL.Query().Get("page"))
+        if err != nil || page &lt; 1 </span><span class="cov8" title="1">{
+                page = 1
+        }</span>
+
+        <span class="cov8" title="1">size, err := strconv.Atoi(r.URL.Query().Get("size"))
+        if err != nil || size &lt; 1 </span><span class="cov8" title="1">{
+                size = consts.DefaultPageSize
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.ListPermissions(r.Context(), page, size)
+        if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessPaginatedResponse(w, c, res)</span>
+}
+
+func (h *Handler) createPerm(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusCreated
+        const op = "sso.createPerm.hdl"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">req := &amp;model.Permission{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to decode request",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if err := validation.PermValidation(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug("failed to validate user", zap.String("op", op), zap.Error(err))
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">uid, err := h.ctrl.CreatePerm(r.Context(), req)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrAlreadyExists) </span><span class="cov8" title="1">{
+                c = http.StatusConflict
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, uid)</span>
+}
+
+func (h *Handler) getPerm(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.getPerm.hdl"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">uid, err := strconv.ParseUint(strings.TrimPrefix(r.URL.Path, "/api/perm/"), 10, 64)
+        if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to parse id",
+                        zap.String("op", op),
+                )
+                utils.ErrResponse(w, c, handler.ErrRetrievePathVars)
+                return
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.GetPermission(r.Context(), uid)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, res)</span>
+}
+
+func (h *Handler) updatePerm(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.updatePerm.hdl"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">uid, err := strconv.ParseUint(strings.TrimPrefix(r.URL.Path, "/api/perm/"), 10, 64)
+        if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to parse id",
+                        zap.String("op", op),
+                )
+                utils.ErrResponse(w, c, handler.ErrRetrievePathVars)
+                return
+        }</span>
+
+        <span class="cov8" title="1">req := &amp;model.Permission{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to decode request",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if err := validation.PermValidation(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to validate obj",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.UpdatePerm(r.Context(), uid, req)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, "OK")</span>
+}
+
+func (h *Handler) deletePerm(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusNoContent
+        const op = "sso.deletePerm.hdl"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">uid, err := strconv.ParseUint(strings.TrimPrefix(r.URL.Path, "/api/perm/"), 10, 64)
+        if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to parse id",
+                        zap.String("op", op),
+                )
+                utils.ErrResponse(w, c, handler.ErrRetrievePathVars)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.DeletePerm(r.Context(), uid)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, "OK")</span>
+}
+</pre>
+		
+		<pre class="file" id="file11" style="display: none">package http
+
+import (
+        "errors"
+        "github.com/JMURv/sso/internal/auth"
+        controller "github.com/JMURv/sso/internal/controller"
+        "github.com/JMURv/sso/internal/handler"
+        metrics "github.com/JMURv/sso/internal/metrics/prometheus"
+        "github.com/JMURv/sso/internal/validation"
+        "github.com/JMURv/sso/pkg/consts"
+        "github.com/JMURv/sso/pkg/model"
+        utils "github.com/JMURv/sso/pkg/utils/http"
+        "github.com/goccy/go-json"
+        "github.com/google/uuid"
+        "go.uber.org/zap"
+        "io"
+        "net/http"
+        "strconv"
+        "strings"
+        "time"
+)
+
+func RegisterUserRoutes(mux *http.ServeMux, h *Handler) <span class="cov0" title="0">{
+        mux.HandleFunc("/api/users/search", h.searchUser)
+
+        mux.HandleFunc(
+                "/api/users", func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                        switch r.Method </span>{
+                        case http.MethodGet:<span class="cov0" title="0">
+                                h.listUsers(w, r)</span>
+                        case http.MethodPost:<span class="cov0" title="0">
+                                h.createUser(w, r)</span>
+                        default:<span class="cov0" title="0">
+                                utils.ErrResponse(w, http.StatusMethodNotAllowed, handler.ErrMethodNotAllowed)</span>
+                        }
+                },
+        )
+
+        <span class="cov0" title="0">mux.HandleFunc(
+                "/api/users/", func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                        switch r.Method </span>{
+                        case http.MethodGet:<span class="cov0" title="0">
+                                h.getUser(w, r)</span>
+                        case http.MethodPut:<span class="cov0" title="0">
+                                middlewareFunc(h.updateUser, h.authMiddleware)</span>
+                        case http.MethodDelete:<span class="cov0" title="0">
+                                middlewareFunc(h.deleteUser, h.authMiddleware)</span>
+                        default:<span class="cov0" title="0">
+                                utils.ErrResponse(w, http.StatusMethodNotAllowed, handler.ErrMethodNotAllowed)</span>
+                        }
+                },
+        )
+}
+
+func (h *Handler) createUser(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusCreated
+        const op = "sso.createUser.hdl"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if err := r.ParseMultipartForm(10 &lt;&lt; 20); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug("failed to parse multipart form", zap.String("op", op), zap.Error(err))
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">u := &amp;model.User{
+                Name:     r.FormValue("name"),
+                Email:    r.FormValue("email"),
+                Password: r.FormValue("password"),
+        }
+
+        if err := validation.NewUserValidation(u); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug("failed to validate user", zap.String("op", op), zap.Error(err))
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">var fileName string
+        var bytes []byte
+        file, handler, err := r.FormFile("file")
+        if err != nil &amp;&amp; err != http.ErrMissingFile </span><span class="cov0" title="0">{
+                c = http.StatusBadRequest
+                zap.L().Debug("failed to retrieve file", zap.String("op", op), zap.Error(err))
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if file != nil </span><span class="cov8" title="1">{
+                defer file.Close()
+                bytes, err = io.ReadAll(file)
+                if err != nil </span><span class="cov0" title="0">{
+                        c = http.StatusInternalServerError
+                        zap.L().Debug("failed to read file", zap.String("op", op), zap.Error(err))
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                        return
+                }</span>
+                <span class="cov8" title="1">fileName = handler.Filename</span>
+        }
+
+        <span class="cov8" title="1">uid, access, refresh, err := h.ctrl.CreateUser(r.Context(), u, fileName, bytes)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrAlreadyExists) </span><span class="cov8" title="1">{
+                c = http.StatusConflict
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">http.SetCookie(
+                w, &amp;http.Cookie{
+                        Name:     "access",
+                        Value:    access,
+                        Expires:  time.Now().Add(auth.AccessTokenDuration),
+                        HttpOnly: true,
+                        Secure:   true,
+                        Path:     "/",
+                        SameSite: http.SameSiteStrictMode,
+                },
+        )
+
+        http.SetCookie(
+                w, &amp;http.Cookie{
+                        Name:     "refresh",
+                        Value:    refresh,
+                        Expires:  time.Now().Add(auth.RefreshTokenDuration),
+                        HttpOnly: true,
+                        Secure:   true,
+                        Path:     "/",
+                        SameSite: http.SameSiteStrictMode,
+                },
+        )
+
+        utils.SuccessResponse(w, c, uid)</span>
+}
+
+func (h *Handler) searchUser(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.search.hdl"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if r.Method != http.MethodGet </span><span class="cov8" title="1">{
+                c = http.StatusMethodNotAllowed
+                utils.ErrResponse(w, c, handler.ErrMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov8" title="1">query := r.URL.Query().Get("q")
+        if len(query) &lt; 3 </span><span class="cov8" title="1">{
+                utils.SuccessPaginatedResponse(w, c, model.PaginatedUser{})
+                return
+        }</span>
+
+        <span class="cov8" title="1">page, err := strconv.Atoi(r.URL.Query().Get("page"))
+        if err != nil || page &lt; 1 </span><span class="cov8" title="1">{
+                page = 1
+        }</span>
+
+        <span class="cov8" title="1">size, err := strconv.Atoi(r.URL.Query().Get("size"))
+        if err != nil || size &lt; 1 </span><span class="cov8" title="1">{
+                size = consts.DefaultPageSize
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.SearchUser(r.Context(), query, page, size)
+        if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessPaginatedResponse(w, c, res)</span>
+}
+
+func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.listUsers.hdl"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">page, err := strconv.Atoi(r.URL.Query().Get("page"))
+        if err != nil || page &lt; 1 </span><span class="cov8" title="1">{
+                page = 1
+        }</span>
+
+        <span class="cov8" title="1">size, err := strconv.Atoi(r.URL.Query().Get("size"))
+        if err != nil || size &lt; 1 </span><span class="cov8" title="1">{
+                size = consts.DefaultPageSize
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.ListUsers(r.Context(), page, size)
+        if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessPaginatedResponse(w, c, res)</span>
+}
+
+func (h *Handler) getUser(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.getUser.hdl"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(strings.TrimPrefix(r.URL.Path, "/api/users/"))
+        if uid == uuid.Nil || err != nil </span><span class="cov8" title="1">{
+                c = http.StatusUnauthorized
+                zap.L().Debug(
+                        "failed to parse uid",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrParseUUID)
+                return
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.GetUserByID(r.Context(), uid)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, res)</span>
+}
+
+func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusOK
+        const op = "sso.updateUser.hdl"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(strings.TrimPrefix(r.URL.Path, "/api/users/"))
+        if err != nil || uid == uuid.Nil </span><span class="cov8" title="1">{
+                c = http.StatusUnauthorized
+                zap.L().Debug(
+                        "failed to parse uid",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrParseUUID)
+                return
+        }</span>
+
+        <span class="cov8" title="1">req := &amp;model.User{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to decode request",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrDecodeRequest)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if err = validation.UserValidation(req); err != nil </span><span class="cov8" title="1">{
+                c = http.StatusBadRequest
+                zap.L().Debug(
+                        "failed to validate obj",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.UpdateUser(r.Context(), uid, req)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, "OK")</span>
+}
+
+func (h *Handler) deleteUser(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        s, c := time.Now(), http.StatusNoContent
+        const op = "sso.deleteUser.hdl"
+        defer func() </span><span class="cov8" title="1">{
+                metrics.ObserveRequest(time.Since(s), c, op)
+        }</span>()
+
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                if err := recover(); err != nil </span><span class="cov0" title="0">{
+                        zap.L().Error("panic", zap.Any("err", err))
+                        c = http.StatusInternalServerError
+                        utils.ErrResponse(w, c, controller.ErrInternalError)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">uid, err := uuid.Parse(strings.TrimPrefix(r.URL.Path, "/api/users/"))
+        if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusUnauthorized
+                zap.L().Debug(
+                        "failed to parse uid",
+                        zap.String("op", op), zap.Error(err),
+                )
+                utils.ErrResponse(w, c, controller.ErrParseUUID)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err = h.ctrl.DeleteUser(r.Context(), uid)
+        if err != nil &amp;&amp; errors.Is(err, controller.ErrNotFound) </span><span class="cov8" title="1">{
+                c = http.StatusNotFound
+                utils.ErrResponse(w, c, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                c = http.StatusInternalServerError
+                utils.ErrResponse(w, c, controller.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, c, "OK")</span>
+}
+</pre>
+		
+		<pre class="file" id="file12" style="display: none">package db
+
+import (
+        "database/sql"
+        "fmt"
+        conf "github.com/JMURv/sso/pkg/config"
+        dbutils "github.com/JMURv/sso/pkg/utils/db"
+        "go.uber.org/zap"
+)
+
+type Repository struct {
+        conn *sql.DB
+}
+
+func New(conf *conf.DBConfig) *Repository <span class="cov0" title="0">{
+        conn, err := sql.Open(
+                "postgres", fmt.Sprintf(
+                        "postgres://%s:%s@%s:%d/%s?sslmode=disable",
+                        conf.User,
+                        conf.Password,
+                        conf.Host,
+                        conf.Port,
+                        conf.Database,
+                ),
+        )
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Fatal("Failed to connect to the database", zap.Error(err))
+        }</span>
+
+        <span class="cov0" title="0">if err = conn.Ping(); err != nil </span><span class="cov0" title="0">{
+                zap.L().Fatal("Failed to ping the database", zap.Error(err))
+        }</span>
+
+        <span class="cov0" title="0">if err = dbutils.ApplyMigrations(conn, conf); err != nil </span><span class="cov0" title="0">{
+                zap.L().Fatal("Failed to apply migrations", zap.Error(err))
+        }</span>
+
+        <span class="cov0" title="0">mustPrecreate(conn)
+        return &amp;Repository{conn: conn}</span>
+}
+
+func (r *Repository) Close() error <span class="cov0" title="0">{
+        return r.conn.Close()
+}</span>
+</pre>
+		
+		<pre class="file" id="file13" style="display: none">package db
+
+import (
+        "database/sql"
+        "github.com/JMURv/sso/pkg/model"
+        "github.com/goccy/go-json"
+        "github.com/google/uuid"
+        "go.uber.org/zap"
+        "golang.org/x/crypto/bcrypt"
+        "os"
+)
+
+func mustPrecreate(db *sql.DB) <span class="cov0" title="0">{
+        var count int64
+        if err := db.QueryRow("SELECT COUNT(*) FROM users").Scan(&amp;count); err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+
+        <span class="cov0" title="0">if count == 0 </span><span class="cov0" title="0">{
+                type usrWithPerms struct {
+                        Name     string             `json:"name"`
+                        Password string             `json:"password"`
+                        Email    string             `json:"email"`
+                        Avatar   string             `json:"avatar"`
+                        Address  string             `json:"address"`
+                        Phone    string             `json:"phone"`
+                        Perms    []model.Permission `json:"permissions"`
+                }
+                bytes, err := os.ReadFile("precreate.json")
+                if err != nil </span><span class="cov0" title="0">{
+                        panic(err)</span>
+                }
+
+                <span class="cov0" title="0">p := make([]usrWithPerms, 0, 2)
+                if err = json.Unmarshal(bytes, &amp;p); err != nil </span><span class="cov0" title="0">{
+                        panic(err)</span>
+                }
+
+                <span class="cov0" title="0">for _, v := range p </span><span class="cov0" title="0">{
+                        tx, err := db.Begin()
+                        if err != nil </span><span class="cov0" title="0">{
+                                panic(err)</span>
+                        }
+
+                        <span class="cov0" title="0">password, err := bcrypt.GenerateFromPassword([]byte(v.Password), bcrypt.DefaultCost)
+                        if err != nil </span><span class="cov0" title="0">{
+                                panic(err)</span>
+                        }
+                        <span class="cov0" title="0">v.Password = string(password)
+
+                        var userID uuid.UUID
+                        err = tx.QueryRow(
+                                `INSERT INTO users (name, password, email, avatar, address, phone) 
+                                VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+                                v.Name,
+                                v.Password,
+                                v.Email,
+                                v.Avatar,
+                                v.Address,
+                                v.Phone,
+                        ).Scan(&amp;userID)
+
+                        if err != nil </span><span class="cov0" title="0">{
+                                panic(err)</span>
+                        }
+
+                        <span class="cov0" title="0">for _, perm := range v.Perms </span><span class="cov0" title="0">{
+                                var permID uint64
+                                err := tx.QueryRow(`SELECT id FROM permission WHERE name = $1`, perm.Name).Scan(&amp;permID)
+                                if err != nil &amp;&amp; err == sql.ErrNoRows </span><span class="cov0" title="0">{
+                                        if err := tx.QueryRow(permCreate, perm.Name).Scan(&amp;permID); err != nil </span><span class="cov0" title="0">{
+                                                tx.Rollback()
+                                                panic(err)</span>
+                                        }
+                                } else<span class="cov0" title="0"> if err != nil </span><span class="cov0" title="0">{
+                                        tx.Rollback()
+                                        panic(err)</span>
+                                }
+
+                                <span class="cov0" title="0">if _, err = tx.Exec(userCreatePermQ, userID, permID, true); err != nil </span><span class="cov0" title="0">{
+                                        tx.Rollback()
+                                        panic(err)</span>
+                                }
+                        }
+
+                        <span class="cov0" title="0">if err := tx.Commit(); err != nil </span><span class="cov0" title="0">{
+                                panic(err)</span>
+                        }
+                }
+
+                <span class="cov0" title="0">zap.L().Debug("Users and permissions have been created")</span>
+        } else<span class="cov0" title="0"> {
+                zap.L().Debug("Users and permissions already exist")
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file14" style="display: none">package db
+
+import (
+        "context"
+        "database/sql"
+        "errors"
+        repo "github.com/JMURv/sso/internal/repository"
+        "github.com/JMURv/sso/pkg/model"
+        "github.com/opentracing/opentracing-go"
+        "strings"
+)
+
+func (r *Repository) ListPermissions(ctx context.Context, page, size int) (*model.PaginatedPermission, error) <span class="cov8" title="1">{
+        const op = "sso.ListPermissions.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        var count int64
+        if err := r.conn.QueryRow(permSelect).Scan(&amp;count); err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">rows, err := r.conn.Query(permList, size, (page-1)*size)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer rows.Close()
+
+        res := make([]*model.Permission, 0, size)
+        for rows.Next() </span><span class="cov8" title="1">{
+                var p model.Permission
+                if err = rows.Scan(
+                        &amp;p.ID,
+                        &amp;p.Name,
+                ); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">res = append(res, &amp;p)</span>
+        }
+
+        <span class="cov8" title="1">if err := rows.Err(); err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">totalPages := int((count + int64(size) - 1) / int64(size))
+        return &amp;model.PaginatedPermission{
+                Data:        res,
+                Count:       count,
+                TotalPages:  totalPages,
+                CurrentPage: page,
+                HasNextPage: page &lt; totalPages,
+        }, nil</span>
+}
+
+func (r *Repository) GetPermission(ctx context.Context, id uint64) (*model.Permission, error) <span class="cov8" title="1">{
+        const op = "sso.GetPermission.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        res := &amp;model.Permission{}
+        err := r.conn.QueryRow(permGet, id).Scan(&amp;res.ID, &amp;res.Name)
+        if err != nil &amp;&amp; errors.Is(err, sql.ErrNoRows) </span><span class="cov8" title="1">{
+                return nil, repo.ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (r *Repository) CreatePerm(ctx context.Context, req *model.Permission) (uint64, error) <span class="cov8" title="1">{
+        const op = "sso.CreatePerm.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        tx, err := r.conn.Begin()
+        if err != nil </span><span class="cov8" title="1">{
+                return 0, err
+        }</span>
+
+        <span class="cov8" title="1">var id uint64
+        err = tx.QueryRow(permCreate, req.Name).Scan(&amp;id)
+        if err != nil </span><span class="cov8" title="1">{
+                tx.Rollback()
+                if strings.Contains(err.Error(), "unique constraint") </span><span class="cov8" title="1">{
+                        return 0, repo.ErrAlreadyExists
+                }</span>
+                <span class="cov8" title="1">return 0, err</span>
+        }
+
+        <span class="cov8" title="1">if err := tx.Commit(); err != nil </span><span class="cov8" title="1">{
+                return 0, err
+        }</span>
+        <span class="cov8" title="1">return id, nil</span>
+}
+
+func (r *Repository) UpdatePerm(ctx context.Context, id uint64, req *model.Permission) error <span class="cov8" title="1">{
+        const op = "sso.UpdatePerm.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        tx, err := r.conn.Begin()
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">res, err := tx.Exec(permUpdate, req.Name, id)
+        if err != nil </span><span class="cov8" title="1">{
+                tx.Rollback()
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if aff, _ := res.RowsAffected(); aff == 0 </span><span class="cov8" title="1">{
+                return repo.ErrNotFound
+        }</span>
+
+        <span class="cov8" title="1">return tx.Commit()</span>
+}
+
+func (r *Repository) DeletePerm(ctx context.Context, id uint64) error <span class="cov8" title="1">{
+        const op = "sso.DeletePerm.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        res, err := r.conn.Exec(permDelete, id)
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if aff, _ := res.RowsAffected(); aff == 0 </span><span class="cov8" title="1">{
+                return repo.ErrNotFound
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file15" style="display: none">package db
+
+import (
+        "context"
+        "database/sql"
+        repo "github.com/JMURv/sso/internal/repository"
+        md "github.com/JMURv/sso/pkg/model"
+        utils "github.com/JMURv/sso/pkg/utils/db"
+        "github.com/google/uuid"
+        "github.com/lib/pq"
+        "github.com/opentracing/opentracing-go"
+        "golang.org/x/crypto/bcrypt"
+        "strings"
+)
+
+func (r *Repository) SearchUser(ctx context.Context, query string, page, size int) (*md.PaginatedUser, error) <span class="cov8" title="1">{
+        const op = "sso.SearchUser.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        var count int64
+        if err := r.conn.QueryRow(userSearchSelectQ, "%"+query+"%", "%"+query+"%").
+                Scan(&amp;count); err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">rows, err := r.conn.Query(userSearchQ, "%"+query+"%", "%"+query+"%", size, (page-1)*size)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer rows.Close()
+
+        res := make([]*md.User, 0, size)
+        for rows.Next() </span><span class="cov8" title="1">{
+                user := &amp;md.User{}
+                perms := make([]string, 0, 5)
+                if err = rows.Scan(
+                        &amp;user.ID,
+                        &amp;user.Name,
+                        &amp;user.Password,
+                        &amp;user.Email,
+                        &amp;user.Avatar,
+                        &amp;user.Address,
+                        &amp;user.Phone,
+                        &amp;user.CreatedAt,
+                        &amp;user.UpdatedAt,
+                        pq.Array(&amp;perms),
+                ); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+
+                <span class="cov8" title="1">user.Permissions, err = utils.ScanPermissions(perms)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+
+                <span class="cov8" title="1">res = append(res, user)</span>
+        }
+
+        <span class="cov8" title="1">if err := rows.Err(); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">totalPages := int((count + int64(size) - 1) / int64(size))
+        return &amp;md.PaginatedUser{
+                Data:        res,
+                Count:       count,
+                TotalPages:  totalPages,
+                CurrentPage: page,
+                HasNextPage: page &lt; totalPages,
+        }, nil</span>
+}
+
+func (r *Repository) ListUsers(ctx context.Context, page, size int) (*md.PaginatedUser, error) <span class="cov8" title="1">{
+        const op = "sso.ListUsers.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        var count int64
+        if err := r.conn.QueryRow(userSelectQ).Scan(&amp;count); err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">rows, err := r.conn.Query(userListQ, size, (page-1)*size)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer rows.Close()
+
+        res := make([]*md.User, 0, size)
+        for rows.Next() </span><span class="cov8" title="1">{
+                user := &amp;md.User{}
+                perms := make([]string, 0, 5)
+                if err := rows.Scan(
+                        &amp;user.ID,
+                        &amp;user.Name,
+                        &amp;user.Password,
+                        &amp;user.Email,
+                        &amp;user.Avatar,
+                        &amp;user.Address,
+                        &amp;user.Phone,
+                        &amp;user.CreatedAt,
+                        &amp;user.UpdatedAt,
+                        pq.Array(&amp;perms),
+                ); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+
+                <span class="cov8" title="1">user.Permissions, err = utils.ScanPermissions(perms)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+
+                <span class="cov8" title="1">res = append(res, user)</span>
+        }
+
+        <span class="cov8" title="1">if err := rows.Err(); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">totalPages := int((count + int64(size) - 1) / int64(size))
+        return &amp;md.PaginatedUser{
+                Data:        res,
+                Count:       count,
+                TotalPages:  totalPages,
+                CurrentPage: page,
+                HasNextPage: page &lt; totalPages,
+        }, nil</span>
+}
+
+func (r *Repository) GetUserByID(ctx context.Context, userID uuid.UUID) (*md.User, error) <span class="cov8" title="1">{
+        const op = "sso.GetUserByID.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        res := &amp;md.User{}
+        perms := make([]string, 0, 5)
+        err := r.conn.QueryRow(userGetByIDQ, userID).Scan(
+                &amp;res.ID,
+                &amp;res.Name,
+                &amp;res.Password,
+                &amp;res.Email,
+                &amp;res.Avatar,
+                &amp;res.Address,
+                &amp;res.Phone,
+                &amp;res.CreatedAt,
+                &amp;res.UpdatedAt,
+                pq.Array(&amp;perms),
+        )
+
+        if err == sql.ErrNoRows </span><span class="cov0" title="0">{
+                return nil, repo.ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">res.Permissions, err = utils.ScanPermissions(perms)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (r *Repository) GetUserByEmail(ctx context.Context, email string) (*md.User, error) <span class="cov8" title="1">{
+        const op = "sso.GetUserByEmail.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        res := &amp;md.User{}
+        err := r.conn.QueryRow(userGetByEmailQ, email).
+                Scan(
+                        &amp;res.ID,
+                        &amp;res.Name,
+                        &amp;res.Password,
+                        &amp;res.Email,
+                        &amp;res.Avatar,
+                        &amp;res.Address,
+                        &amp;res.Phone,
+                        &amp;res.CreatedAt,
+                        &amp;res.UpdatedAt,
+                )
+
+        if err == sql.ErrNoRows </span><span class="cov0" title="0">{
+                return nil, repo.ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (r *Repository) CreateUser(ctx context.Context, req *md.User) (uuid.UUID, error) <span class="cov8" title="1">{
+        const op = "sso.CreateUser.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        password, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+        if err != nil </span><span class="cov0" title="0">{
+                return uuid.Nil, repo.ErrGeneratingPassword
+        }</span>
+        <span class="cov8" title="1">req.Password = string(password)
+
+        tx, err := r.conn.Begin()
+        if err != nil </span><span class="cov0" title="0">{
+                return uuid.Nil, err
+        }</span>
+
+        <span class="cov8" title="1">var id uuid.UUID
+        err = tx.QueryRow(
+                userCreateQ,
+                req.Name,
+                req.Password,
+                req.Email,
+                req.Avatar,
+                req.Address,
+                req.Phone,
+        ).Scan(&amp;id)
+
+        if err != nil </span><span class="cov8" title="1">{
+                tx.Rollback()
+                if strings.Contains(err.Error(), "unique constraint") </span><span class="cov0" title="0">{
+                        return uuid.Nil, repo.ErrAlreadyExists
+                }</span>
+                <span class="cov8" title="1">return uuid.Nil, err</span>
+        }
+
+        <span class="cov8" title="1">if len(req.Permissions) &gt; 0 </span><span class="cov0" title="0">{
+                for _, v := range req.Permissions </span><span class="cov0" title="0">{
+                        if _, err := tx.Exec(userCreatePermQ, id, v.ID, v.Value); err != nil </span><span class="cov0" title="0">{
+                                tx.Rollback()
+                                return uuid.Nil, err
+                        }</span>
+                }
+        }
+
+        <span class="cov8" title="1">if err = tx.Commit(); err != nil </span><span class="cov0" title="0">{
+                return uuid.Nil, err
+        }</span>
+        <span class="cov8" title="1">return id, nil</span>
+}
+
+func (r *Repository) UpdateUser(ctx context.Context, id uuid.UUID, req *md.User) error <span class="cov8" title="1">{
+        const op = "sso.UpdateUser.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        tx, err := r.conn.Begin()
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">res, err := tx.Exec(
+                userUpdateQ,
+                req.Name,
+                req.Password,
+                req.Email,
+                req.Avatar,
+                req.Address,
+                req.Phone,
+                id,
+        )
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if aff, _ := res.RowsAffected(); aff == 0 </span><span class="cov8" title="1">{
+                return repo.ErrNotFound
+        }</span>
+
+        <span class="cov8" title="1">if _, err = tx.Exec(userDeletePermQ, id); err != nil </span><span class="cov0" title="0">{
+                tx.Rollback()
+                return err
+        }</span>
+
+        <span class="cov8" title="1">for _, v := range req.Permissions </span><span class="cov0" title="0">{
+                if _, err = tx.Exec(
+                        userCreatePermQ,
+                        id, v.ID, v.Value,
+                ); err != nil </span><span class="cov0" title="0">{
+                        tx.Rollback()
+                        return err
+                }</span>
+        }
+
+        <span class="cov8" title="1">return tx.Commit()</span>
+}
+
+func (r *Repository) DeleteUser(ctx context.Context, id uuid.UUID) error <span class="cov8" title="1">{
+        const op = "sso.DeleteUser.repo"
+        span, _ := opentracing.StartSpanFromContext(ctx, op)
+        defer span.Finish()
+
+        res, err := r.conn.ExecContext(ctx, userDeleteQ, id)
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if aff, _ := res.RowsAffected(); aff == 0 </span><span class="cov8" title="1">{
+                return repo.ErrNotFound
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
